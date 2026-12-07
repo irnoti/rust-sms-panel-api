@@ -1,0 +1,27 @@
+[package]
+name = "irnoti-sms"
+version = "1.0.0"
+edition = "2021"
+description = "Official Rust SDK for the irnoti platform API (SMS panel services): SMS, OTP, email, push, voice/VoIP, AI, phonebook and more."
+license = "MIT"
+repository = "https://github.com/irnoti/rust-sms-panel-api"
+homepage = "https://irnoti.com"
+documentation = "https://docs.rs/irnoti-sms"
+readme = "README.md"
+keywords = ["irnoti", "sms", "otp", "api-client", "sdk"]
+categories = ["api-bindings", "web-programming::http-client"]
+exclude = [".github/", "docs/"]
+
+[lib]
+name = "irnoti_sms"
+
+[dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["json", "multipart", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+hmac = "0.12"
+sha2 = "0.10"
+hex = "0.4"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time"] }
