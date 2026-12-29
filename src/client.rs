@@ -23,7 +23,7 @@ pub struct Client {
     builder: ClientBuilder,
 }
 
-/// Options for [`Client`]: `base_url`, `timeout` (default 15 s), `retries` (extra attempts for GETs and calls with an `idempotencyKey`, default 1)
+/// Options for [`Client`]: `base_url`, `timeout` (default 15 s), `retries` (extra attempts, default 1; see docs/RELIABILITY.md for what is retried)
 /// and your own `reqwest::Client`.
 #[derive(Clone)]
 pub struct ClientBuilder {
