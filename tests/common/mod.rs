@@ -28,6 +28,7 @@ pub struct Reply {
     pub status: u16,
     pub content_type: &'static str,
     pub body: Vec<u8>,
+    pub retry_after: Option<u32>,
 }
 
 pub fn reply_json(status: u16, body: &str) -> Reply {
@@ -35,6 +36,14 @@ pub fn reply_json(status: u16, body: &str) -> Reply {
         status,
         content_type: "application/json",
         body: body.as_bytes().to_vec(),
+        retry_after: None,
+    }
+}
+
+pub fn reply_limited(retry_after: u32) -> Reply {
+    Reply {
+        retry_after: Some(retry_after),
+        ..reply_json(429, "{}")
     }
 }
 
@@ -73,8 +82,12 @@ impl Server {
                             l.len()
                         };
                         let r = handler(n);
+                        let extra = r
+                            .retry_after
+                            .map(|s| format!("Retry-After: {s}\r\n"))
+                            .unwrap_or_default();
                         let head = format!(
-                            "HTTP/1.1 {} X\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n",
+                            "HTTP/1.1 {} X\r\nContent-Type: {}\r\nContent-Length: {}\r\n{extra}Connection: keep-alive\r\n\r\n",
                             r.status,
                             r.content_type,
                             r.body.len()

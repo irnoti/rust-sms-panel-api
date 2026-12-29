@@ -179,12 +179,11 @@ impl Transport {
         let url = format!("{}/v1{}", self.base, path);
         let m = reqwest::Method::from_bytes(method.as_bytes())
             .map_err(|e| Error::InvalidParams(e.to_string()))?;
-        let idempotent = headers.iter().any(|(k, _)| k == "Idempotency-Key");
-        let attempts = 1 + if method == "GET" || method == "HEAD" || idempotent {
-            self.retries
-        } else {
-            0
-        };
+        // A network error or 5xx leaves the outcome unknown: only calls safe to repeat are sent again.
+        let idempotent =
+            headers.iter().any(|(k, _)| k == "Idempotency-Key") && is_idempotent_path(path);
+        let repeatable = method == "GET" || method == "HEAD" || idempotent;
+        let attempts = 1 + self.retries;
         let mut last: Option<Error> = None;
         for i in 0..attempts {
             let mut req = self
@@ -220,12 +219,18 @@ impl Transport {
             };
             let res = match req.send().await {
                 Ok(r) => r,
-                Err(e) => {
+                Err(e) if repeatable => {
                     last = Some(Error::Transport(e));
                     continue;
                 }
+                Err(e) => return Err(Error::Transport(e)),
             };
             let status = res.status().as_u16();
+            let retry_after = res
+                .headers()
+                .get("retry-after")
+                .and_then(|v| v.to_str().ok())
+                .and_then(|v| v.parse::<u64>().ok());
             let content_type = res
                 .headers()
                 .get("content-type")
@@ -233,7 +238,15 @@ impl Transport {
                 .unwrap_or("")
                 .to_string();
             let body = res.bytes().await?.to_vec();
-            if status >= 500 && i + 1 < attempts {
+            // A rate-limited request never ran, so any method may be sent again.
+            if status == 429 && i + 1 < attempts {
+                if let Some(wait) = retry_after.filter(|w| *w <= MAX_RETRY_AFTER) {
+                    last = Some(Error::Api(ApiError::from_response(status, &body)));
+                    tokio::time::sleep(Duration::from_secs(wait)).await;
+                    continue;
+                }
+            }
+            if status >= 500 && repeatable && i + 1 < attempts {
                 last = Some(Error::Api(ApiError::from_response(status, &body)));
                 continue;
             }
@@ -244,6 +257,25 @@ impl Transport {
         }
         Err(last.expect("at least one attempt"))
     }
+}
+
+/// A 429 asking for a longer wait than this (seconds) is returned to the caller instead.
+const MAX_RETRY_AFTER: u64 = 10;
+
+/// The only POST endpoints where the server deduplicates on Idempotency-Key.
+fn is_idempotent_path(path: &str) -> bool {
+    let path = path.split('?').next().unwrap_or(path);
+    matches!(
+        path.trim_start_matches('/')
+            .split('/')
+            .collect::<Vec<_>>()
+            .as_slice(),
+        ["sms", "send" | "pattern" | "sos"]
+            | ["project-sms", "send" | "pattern"]
+            | ["email" | "number-banks", "send"]
+            | ["botbuilder", "bots", _, "send" | "otp"]
+            | ["video", "jobs"]
+    )
 }
 
 fn encode_segment(s: &str) -> String {
