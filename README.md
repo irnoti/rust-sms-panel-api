@@ -66,10 +66,24 @@ The complete list (every call with its HTTP route, scope and sandbox support) is
 - **Money** is integer **Rial** returned as a **string** (`"1960"`): never parse it into a float.
 - **Idempotency:** sends take an `idempotencyKey`; retrying with the same key never sends twice (`replayed: true`). Automatic retries apply only to `GET`s and calls that carry a key.
 - **Errors:** one error type carrying the HTTP `status`, the API's machine `code` (`insufficient_balance`, `invalid_recipients`, `no_price`, … — empty for plain 401/403/404) and `details`, with helpers such as "insufficient balance", "rate limited" and "unauthenticated".
-- **Limits:** SMS send 600 req/min, pattern 1200 req/min per IP (`429` when exceeded); other services have their own limits, see the docs.
+- **Limits:** SMS send 600 req/min, pattern 1200 req/min per IP (`429` when exceeded); other services have their own limits. See [docs/RELIABILITY.md](docs/RELIABILITY.md).
 - **Webhooks:** verify the **raw** body against `X-Irnoti-Signature: t=<unix>,v1=<hex>` (HMAC-SHA256 of `"<t>.<body>"` with your `whsec_…` key); signatures older than 5 minutes are rejected.
 - **Files and binary answers:** upload endpoints (phonebook CSV, email contacts) take a file; endpoints that answer with CSV, audio or video return text or bytes instead of JSON.
 - Bot-builder creation/configuration and verify settings are panel-only; Telegram broker bots can be managed through the API.
+
+## Reliability and API guarantees
+
+| Question | Today |
+|---|---|
+| Stable API versioning? | One version, `/v1`. No published deprecation policy yet. |
+| Automated API contract tests? | Partly: routes and methods are tested; request/response schemas are not. |
+| Are breaking changes managed? | No published notice period yet. Pin the SDK version. |
+| Same retry policy everywhere? | No. This SDK retries once, only calls that are safe to repeat. |
+| Rate limits per account, key, IP, service? | By client IP and endpoint, plus an optional daily quota per account. **Not** per access key. |
+| Webhook retry and replay? | Retry: yes, 6 attempts over about 8.5 hours. Replay: **no**. |
+| Published SLA / response time? | No. Live status: [irnoti.com/server-status](https://irnoti.com/server-status). |
+
+Details: **[docs/RELIABILITY.md](docs/RELIABILITY.md)**.
 
 Sibling SDKs: [Node.js](https://github.com/irnoti/node-sdk) · [Python](https://github.com/irnoti/python-sdk) · [PHP](https://github.com/irnoti/php-sdk) · [Laravel](https://github.com/irnoti/laravel-sdk) · [Go](https://github.com/irnoti/go-sdk) · [.NET](https://github.com/irnoti/dotnet-sdk) · [Rust](https://github.com/irnoti/rust-sdk). API reference: [irnoti.com/docs](https://irnoti.com/docs).
 
