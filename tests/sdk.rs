@@ -245,9 +245,22 @@ fn webhook_verification() {
 
 #[tokio::test]
 async fn a_short_429_is_waited_out_even_without_a_key() {
-    let srv = Server::start(|n| if n == 1 { reply_limited(0) } else { reply_json(200, r#"{"batchId":"9"}"#) }).await;
+    let srv = Server::start(|n| {
+        if n == 1 {
+            reply_limited(0)
+        } else {
+            reply_json(200, r#"{"batchId":"9"}"#)
+        }
+    })
+    .await;
     let c = client(&srv).await;
-    assert_eq!(c.sms().send(json!({ "to": "0912", "text": "x" })).await.unwrap()["batchId"], "9");
+    assert_eq!(
+        c.sms()
+            .send(json!({ "to": "0912", "text": "x" }))
+            .await
+            .unwrap()["batchId"],
+        "9"
+    );
     assert_eq!(srv.requests().len(), 2);
 }
 
@@ -255,6 +268,10 @@ async fn a_short_429_is_waited_out_even_without_a_key() {
 async fn a_429_asking_for_a_long_wait_is_returned_at_once() {
     let srv = Server::start(|_| reply_limited(3600)).await;
     let c = client(&srv).await;
-    assert!(c.sms().send(json!({ "to": "0912", "text": "x", "idempotencyKey": "k1" })).await.is_err());
+    assert!(c
+        .sms()
+        .send(json!({ "to": "0912", "text": "x", "idempotencyKey": "k1" }))
+        .await
+        .is_err());
     assert_eq!(srv.requests().len(), 1);
 }

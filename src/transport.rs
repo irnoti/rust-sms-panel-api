@@ -180,7 +180,8 @@ impl Transport {
         let m = reqwest::Method::from_bytes(method.as_bytes())
             .map_err(|e| Error::InvalidParams(e.to_string()))?;
         // A network error or 5xx leaves the outcome unknown: only calls safe to repeat are sent again.
-        let idempotent = headers.iter().any(|(k, _)| k == "Idempotency-Key") && is_idempotent_path(path);
+        let idempotent =
+            headers.iter().any(|(k, _)| k == "Idempotency-Key") && is_idempotent_path(path);
         let repeatable = method == "GET" || method == "HEAD" || idempotent;
         let attempts = 1 + self.retries;
         let mut last: Option<Error> = None;
@@ -265,7 +266,10 @@ const MAX_RETRY_AFTER: u64 = 10;
 fn is_idempotent_path(path: &str) -> bool {
     let path = path.split('?').next().unwrap_or(path);
     matches!(
-        path.trim_start_matches('/').split('/').collect::<Vec<_>>().as_slice(),
+        path.trim_start_matches('/')
+            .split('/')
+            .collect::<Vec<_>>()
+            .as_slice(),
         ["sms", "send" | "pattern" | "sos"]
             | ["project-sms", "send" | "pattern"]
             | ["email" | "number-banks", "send"]
